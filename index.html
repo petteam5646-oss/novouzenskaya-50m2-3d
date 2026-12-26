@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Intera 3D Engine — Новоузенская 50 м² · Интерактивный 3D-тур</title>
+<meta property="og:title" content="Intera 3D Engine — Новоузенская 50 м² · Интерактивный 3D-тур" />
+<meta property="og:description" content="Собственный 3D-движок Intera (Интерра). Точный обмер 48.72 м², живая замена мебели в 3D, 26 открывающихся элементов, размеры, эргономика, электрика, сантехника и смета." />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="https://petteam5646-oss.github.io/novouzenskaya-50m2-3d/preview_og.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg: #ebe7df;
+    --panel: rgba(252, 250, 246, 0.88);
+    --ink: #1e1c19;
+    --muted: #6c655c;
+    --border: rgba(30, 28, 25, 0.11);
+    --accent: #3d5a47;
+    --warn: #b45309;
+    --danger: #b91c1c;
+    --ok: #15803d;
+    --shadow: 0 12px 32px rgba(28, 23, 18, 0.14);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: var(--bg); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: var(--ink); user-select: none; -webkit-tap-highlight-color: transparent; }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #viewport:active { cursor: grabbing; }
+  #viewport.hover-interactive { cursor: pointer; }
+
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 15; }
+  .badge-3d {
+    position: absolute; transform: translate(-50%, -50%);
+    padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 600;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.16); backdrop-filter: blur(8px);
+  }
+  .badge-dim { background: rgba(25, 24, 22, 0.86); color: #f8f5ef; border: 1px solid rgba(255,255,255,0.14); }
+  .badge-dim.room { background: rgba(252, 250, 246, 0.92); color: #1e1c19; border: 1px solid rgba(30,28,25,0.18); font-size: 11.5px; }
+  .badge-dim.selected { background: #1d4ed8; color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+  .badge-ergo-bad { background: rgba(185, 28, 28, 0.94); color: #fff; border: 1px solid rgba(255,255,255,0.35); font-size: 12px; padding: 5px 10px; }
+  .badge-ergo-warn { background: rgba(180, 83, 9, 0.94); color: #fff; border: 1px solid rgba(255,255,255,0.35); font-size: 12px; padding: 5px 10px; }
+  .badge-ergo-ok { background: rgba(21, 128, 61, 0.94); color: #fff; border: 1px solid rgba(255,255,255,0.35); font-size: 12px; padding: 5px 10px; }
+  .badge-elec { background: rgba(30, 58, 138, 0.90); color: #eff6ff; border: 1px solid rgba(147,197,253,0.45); font-size: 10.5px; }
+  .badge-elec.power { background: rgba(153, 27, 27, 0.92); color: #fef2f2; border-color: rgba(252,165,165,0.45); }
+  .badge-elec.light { background: rgba(161, 98, 7, 0.92); color: #fefce8; border-color: rgba(253,224,71,0.45); }
+  .badge-plumb { background: rgba(15, 118, 110, 0.92); color: #f0fdfa; border: 1px solid rgba(153,246,228,0.45); font-size: 10.5px; }
+
+  .top-bar { position: fixed; top: 14px; left: 16px; right: 16px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; pointer-events: none; }
+  .top-bar > * { pointer-events: auto; }
+  .brand-card { display: flex; align-items: center; gap: 11px; background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 13px; box-shadow: var(--shadow); }
+  .brand-dot { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #3d5a47 0%, #6d8974 100%); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  .brand-title { font-size: 13.5px; font-weight: 700; line-height: 1.2; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .engine-pill { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: linear-gradient(135deg, #2d4436 0%, #3d5a47 100%); color: #fff; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .loader-brand { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(61,90,71,0.10); border: 1px solid rgba(61,90,71,0.22); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #2d4436; text-transform: uppercase; }
+  .intera-watermark { position: fixed; bottom: 72px; right: 16px; z-index: 26; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(25, 24, 22, 0.80); color: #f8f5ef; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.14); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; box-shadow: 0 6px 18px rgba(0,0,0,0.18); pointer-events: none; }
+  .intera-watermark .w-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px rgba(74,222,128,0.8); }
+
+  .layers-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; box-shadow: var(--shadow); }
+  .btn { border: 1px solid transparent; background: transparent; color: var(--ink); padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s ease; white-space: nowrap; text-decoration: none; }
+  .btn:hover { background: rgba(30,28,25,0.06); }
+  .btn.active { background: var(--accent); color: #fff; box-shadow: 0 3px 10px rgba(61,90,71,0.28); }
+  .btn.active-warn { background: var(--danger); color: #fff; }
+  .btn.active-blue { background: #1d4ed8; color: #fff; }
+  .btn.active-teal { background: #0f766e; color: #fff; }
+  .btn-outline { border: 1px solid var(--border); background: rgba(255,255,255,0.68); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #2f4738; }
+  .sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+
+  .right-dock { position: fixed; top: 74px; right: 16px; width: 304px; max-height: calc(100dvh - 156px); z-index: 28; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  .right-dock > * { pointer-events: auto; }
+  .card { background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; box-shadow: var(--shadow); overflow-y: auto; }
+  .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; }
+  .swatch-group { margin-bottom: 10px; }
+  .swatch-group:last-child { margin-bottom: 0; }
+  .swatch-label { font-size: 11.5px; font-weight: 600; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .swatch-label span { color: var(--muted); font-weight: 500; }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .swatch { width: 27px; height: 27px; border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,0.92); box-shadow: 0 0 0 1px rgba(0,0,0,0.18); transition: transform 0.14s ease, box-shadow 0.14s ease; }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.selected { box-shadow: 0 0 0 2.5px var(--accent); transform: scale(1.08); }
+  .pill-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pill-opt { padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: rgba(255,255,255,0.72); color: var(--ink); }
+  .pill-opt.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .swap-sheet { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); z-index: 35; background: rgba(252, 250, 246, 0.95); backdrop-filter: blur(18px); border: 1px solid var(--border); border-radius: 16px; padding: 13px 15px; box-shadow: 0 18px 48px rgba(20, 16, 12, 0.22); display: none; }
+  .swap-sheet.open { display: block; }
+  .swap-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+  .swap-head h3 { font-size: 13.5px; font-weight: 700; }
+  .swap-head small { font-size: 11px; color: var(--muted); display: block; }
+  .swap-carousel { display: flex; gap: 9px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .swap-item { min-width: 165px; flex: 0 0 165px; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; background: #fff; cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; gap: 4px; }
+  .swap-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .swap-item.selected { border-color: var(--accent); background: rgba(61,90,71,0.07); box-shadow: 0 4px 12px rgba(61,90,71,0.16); }
+  .swap-item .s-tag { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); font-weight: 700; }
+  .swap-item .s-name { font-size: 12px; font-weight: 700; line-height: 1.25; }
+  .swap-item .s-dims { font-size: 10.5px; color: var(--muted); }
+  .swap-item .s-price { font-size: 11.5px; font-weight: 700; margin-top: 2px; display: flex; justify-content: space-between; align-items: center; }
+  .swap-badge-ok { font-size: 10px; color: var(--ok); font-weight: 700; }
+  .swap-slot-tabs { display: flex; gap: 5px; margin-bottom: 9px; overflow-x: auto; }
+
+  .ergo-card { border-left: 4px solid var(--danger); display: none; }
+  .ergo-card.visible { display: block; }
+  .ergo-card.ok { border-left-color: var(--ok); }
+  .ergo-metric { font-size: 20px; font-weight: 800; margin: 4px 0; }
+  .ergo-metric.bad { color: var(--danger); }
+  .ergo-metric.ok { color: var(--ok); }
+  .ergo-desc { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
+  .ergo-actions { display: flex; flex-direction: column; gap: 6px; }
+  .ergo-actions .btn { width: 100%; justify-content: center; }
+
+  .measure-card { display: none; }
+  .measure-card.visible { display: block; }
+  .measure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .measure-pill { background: rgba(30,28,25,0.05); border-radius: 8px; padding: 6px 8px; }
+  .measure-pill .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .measure-pill .v { font-size: 12.5px; font-weight: 700; margin-top: 1px; }
+
+  .bottom-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; max-width: calc(100vw - 28px); overflow-x: auto; background: var(--panel); backdrop-filter: blur(14px); border: 1px solid var(--border); border-radius: 16px; padding: 7px 10px; box-shadow: var(--shadow); }
+  #tooltip { position: fixed; z-index: 40; pointer-events: none; opacity: 0; background: rgba(24, 22, 19, 0.92); color: #fff; padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 500; box-shadow: 0 8px 20px rgba(0,0,0,0.25); transform: translate(14px, -14px); transition: opacity 0.12s ease; }
+  #tooltip.show { opacity: 1; }
+  #tooltip small { display: block; font-size: 10.5px; color: #b7c4ba; margin-top: 2px; }
+
+  .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(20, 18, 15, 0.52); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fcfaf6; border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 24px 64px rgba(0,0,0,0.28); max-width: 820px; width: 100%; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .modal-head h2 { font-size: 16px; font-weight: 700; }
+  .modal-body { padding: 18px 20px; overflow-y: auto; }
+  table.bom { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.bom th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  table.bom td { padding: 9px 10px; border-bottom: 1px solid rgba(30,28,25,0.06); }
+  table.bom tr.cat td { background: rgba(61,90,71,0.07); font-weight: 700; color: var(--accent); padding: 7px 10px; }
+  table.bom td.num, table.bom th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bom-total { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, #2d4436 0%, #3d5a47 100%); color: #fff; display: flex; justify-content: space-between; align-items: center; }
+  .bom-total .sum { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  #loader { position: fixed; inset: 0; z-index: 60; background: #ebe7df; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity 0.4s ease; }
+  #loader.hide { opacity: 0; pointer-events: none; }
+  .spinner { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(61,90,71,0.18); border-top-color: #3d5a47; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loader-status { font-size: 13px; font-weight: 600; color: var(--ink); }
+  #loader-sub { font-size: 11.5px; color: var(--muted); }
+  .hint-pill { position: fixed; bottom: 70px; left: 16px; z-index: 25; background: var(--panel); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 11px; padding: 7px 11px; font-size: 11.5px; color: var(--muted); box-shadow: var(--shadow); }
+  .hint-pill b { color: var(--ink); }
+
+  @media (max-width: 820px) {
+    .top-bar { top: 8px; left: 8px; right: 8px; flex-direction: column; align-items: stretch; gap: 6px; }
+    .brand-card { padding: 7px 11px; gap: 9px; }
+    .layers-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 5px; gap: 4px; scrollbar-width: none; }
+    .layers-bar::-webkit-scrollbar { display: none; }
+    .btn { padding: 6px 9px; font-size: 11.5px; }
+    .right-dock { top: 108px; right: 8px; left: 8px; width: auto; max-height: calc(100dvh - 180px); }
+    .bottom-bar { bottom: 10px; left: 8px; right: 8px; transform: none; max-width: none; padding: 6px 8px; gap: 4px; scrollbar-width: none; }
+    .bottom-bar::-webkit-scrollbar { display: none; }
+    .swap-sheet { bottom: 60px; padding: 11px 12px; }
+    .swap-item { min-width: 148px; flex: 0 0 148px; }
+    .hint-pill { display: none; }
+    .intera-watermark { bottom: 62px; right: 8px; font-size: 10px; padding: 4px 9px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-brand">✦ Intera · Собственный 3D-движок</div>
+  <div class="spinner"></div>
+  <div id="loader-status">Загрузка «Новоузенская 50 м²» (Intera 3D Engine)…</div>
+  <div id="loader-sub">Собственный 3D-движок Intera • Точный обмер 48.72 м² • Cycles AO • Каталог мебели Live-Swap</div>
+</div>
+
+<div id="viewport"></div>
+<div id="labels-layer"></div>
+<div id="tooltip"></div>
+
+<div class="top-bar">
+  <div class="brand-card">
+    <div class="brand-dot">I</div>
+    <div>
+      <div class="brand-title"><span>Intera</span> <span class="engine-pill">Наш 3D-движок</span> <span style="font-weight:600;color:var(--muted)">· Новоузенская 50 м²</span></div>
+      <div class="brand-sub" id="open-counter">Собственный 3D-движок Intera · 26 интерактивов · Клик по мебели = замена</div>
+    </div>
+  </div>
+
+  <div class="layers-bar">
+    <button class="btn btn-primary" id="btn-catalog">🪑 Каталог мебели</button>
+    <div class="sep"></div>
+    <button class="btn" id="btn-layer-dims">📐 Размеры</button>
+    <button class="btn" id="btn-layer-ergo">⚠️ Эргономика</button>
+    <button class="btn" id="btn-layer-elec">⚡ Электрика</button>
+    <button class="btn" id="btn-layer-plumb">🚰 Сантехника</button>
+    <div class="sep"></div>
+    <button class="btn btn-outline" id="btn-mode-light">☀️ День</button>
+    <button class="btn btn-outline" id="btn-ceiling">🏠 Потолок: Авто</button>
+    <div class="sep"></div>
+    <button class="btn btn-outline" id="btn-bom">🧾 Смета</button>
+    <button class="btn btn-outline" id="btn-plan-orig">📄 План</button>
+    <button class="btn btn-outline" id="btn-toggle-dock">🎨</button>
+  </div>
+</div>
+
+<div class="swap-sheet" id="swap-sheet">
+  <div class="swap-head">
+    <div>
+      <h3 id="swap-title">🪑 Каталог мебели — Живая замена в 3D</h3>
+      <small id="swap-sub">Выберите слот и модель — она сразу встанет в комнату с пересчётом сметы</small>
+    </div>
+    <button class="btn btn-outline" id="btn-close-swap">✕ Закрыть</button>
+  </div>
+  <div class="swap-slot-tabs" id="swap-slot-tabs"></div>
+  <div class="swap-carousel" id="swap-carousel"></div>
+</div>
+
+<div class="right-dock" id="right-dock">
+  <div class="card ergo-card" id="ergo-card">
+    <div class="card-title">
+      <span>⚠️ Живая эргономика кухни</span>
+      <span id="ergo-badge-status">ПРОВЕРКА</span>
+    </div>
+    <div class="ergo-metric bad" id="ergo-mm-readout">—</div>
+    <div class="ergo-desc" id="ergo-desc">Откройте духовку (82°), чтобы проверить зазор до обеденных стульев.</div>
+    <div class="ergo-actions">
+      <button class="btn btn-outline" id="btn-test-oven">🔥 Открыть / закрыть духовку</button>
+      <button class="btn btn-primary" id="btn-optimize-dining">✨ Сдвинуть стол к лоджии (оптимизация)</button>
+    </div>
+  </div>
+
+  <div class="card measure-card" id="measure-card">
+    <div class="card-title">
+      <span id="meas-title">Выбранный объект</span>
+      <button class="btn" id="btn-clear-meas" style="padding:2px 6px;font-size:11px;">✕</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted)" id="meas-room">Помещение</div>
+    <div class="measure-grid">
+      <div class="measure-pill"><div class="k">Ширина (Ш)</div><div class="v" id="meas-w">—</div></div>
+      <div class="measure-pill"><div class="k">Глубина (Г)</div><div class="v" id="meas-d">—</div></div>
+      <div class="measure-pill"><div class="k">Высота (В)</div><div class="v" id="meas-h">—</div></div>
+      <div class="measure-pill"><div class="k">От стен</div><div class="v" id="meas-wall">—</div></div>
+    </div>
+  </div>
+
+  <div class="card" id="materials-card">
+    <div class="card-title">
+      <span>Отделка и корпусная мебель</span>
+      <span style="font-size:10px;color:var(--accent)">Live + Смета</span>
+    </div>
+
+    <div class="swatch-group">
+      <div class="swatch-label">Профиль фасадов <span id="lbl-fstyle">Гладкий Gola</span></div>
+      <div class="pill-row" id="sw-facade-style">
+        <button class="pill-opt selected" data-val="flat" data-name="Гладкий Gola">Гладкий</button>
+        <button class="pill-opt" data-val="fluted" data-name="Рифлёный (реечный)">Рифлёный</button>
+        <button class="pill-opt" data-val="shaker" data-name="Рамочный (Shaker)">Рамочный</button>
+      </div>
+    </div>
+
+    <div class="swatch-group">
+      <div class="swatch-label">Фасады кухни <span id="lbl-kitchen">Шалфей матовый</span></div>
+      <div class="swatches" id="sw-kitchen">
+        <div class="swatch selected" data-val="sage" data-name="Шалфей матовый" style="background:#7d8c78"></div>
+        <div class="swatch" data-val="cashmere" data-name="Тёплый кашемир" style="background:#d8cfc4"></div>
+        <div class="swatch" data-val="oak" data-name="Шпон дуба" style="background:#c4a682"></div>
+        <div class="swatch" data-val="graphite" data-name="Графит сатин" style="background:#3e4144"></div>
+      </div>
+    </div>
+
+    <div class="swatch-group">
+      <div class="swatch-label">Напольное покрытие <span id="lbl-floor">Паркет ёлочка</span></div>
+      <div class="swatches" id="sw-floor">
+        <div class="swatch selected" data-val="herringbone" data-name="Паркет ёлочка" style="background:#c9b08e"></div>
+        <div class="swatch" data-val="walnut" data-name="Американский орех" style="background:#7c5b43"></div>
+        <div class="swatch" data-val="terrazzo" data-name="Терраццо беж" style="background:#d4cfc6"></div>
+      </div>
+    </div>
+
+    <div class="swatch-group">
+      <div class="swatch-label">Стены <span id="lbl-walls">Глиняная штукатурка</span></div>
+      <div class="swatches" id="sw-walls">
+        <div class="swatch selected" data-val="clay" data-name="Глиняная штукатурка" style="background:#ede7dc"></div>
+        <div class="swatch" data-val="linen" data-name="Тёплый белый" style="background:#f5f3ee"></div>
+        <div class="swatch" data-val="mist" data-name="Дымчатый шалфей" style="background:#d9dfd8"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+      <button class="btn btn-outline" id="btn-open-all" style="flex:1;justify-content:center;font-size:11.5px;">📂 Открыть всё</button>
+      <button class="btn btn-outline" id="btn-close-all" style="flex:1;justify-content:center;font-size:11.5px;">📁 Закрыть всё</button>
+    </div>
+  </div>
+</div>
+
+<div class="hint-pill">
+  <b>Intera 3D Engine:</b> клик по дивану / кровати / креслу / столу — заменить модель · клик по дверцам / щитку / люку — открыть
+</div>
+<div class="intera-watermark"><span class="w-dot"></span><span>Intera · Собственный 3D-движок</span></div>
+
+<div class="bottom-bar">
+  <button class="btn active" data-cam="overview">🏠 Кукольный дом</button>
+  <button class="btn" data-cam="kitchen_living">🍳 Кухня и стол</button>
+  <button class="btn" data-cam="living">🛋️ ТВ-гостиная</button>
+  <button class="btn" data-cam="bedroom">🛏️ Спальня (9.87 м²)</button>
+  <button class="btn" data-cam="loggia">☀️ Лоджия (3.11 м²)</button>
+  <button class="btn" data-cam="bath">🚿 Санузел (3.96 м²)</button>
+  <button class="btn" data-cam="hall">🚪 Прихожая (7.85 м²)</button>
+  <button class="btn" data-cam="top">🗺️ План 2D/3D</button>
+</div>
+
+<div class="modal-backdrop" id="modal-bom">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>🧾 Живая смета Intera 3D Engine — Новоузенская 50 м² (S_стяжки = 48.72 м²)</h2>
+      <button class="btn btn-outline" id="close-bom">Закрыть ✕</button>
+    </div>
+    <div class="modal-body" id="bom-content"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-plan">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📄 Исходный обмерный план «Новоузенская 50 кв.м»</h2>
+      <button class="btn btn-outline" id="close-plan">Закрыть ✕</button>
+    </div>
+    <div class="modal-body" style="text-align:center;">
+      <img src="./plan_original.jpg" alt="План Новоузенская 50 м²" style="max-width:100%;max-height:70vh;border-radius:10px;border:1px solid var(--border);" />
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./three/build/three.module.js",
+    "three/addons/": "./three/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const container = document.getElementById('viewport');
+const labelsLayer = document.getElementById('labels-layer');
+const tooltip = document.getElementById('tooltip');
+const isMobile = window.innerWidth <= 820;
+if (isMobile) document.getElementById('right-dock').style.display = 'none';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping || THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.03;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// Clean architectural studio cyclorama backdrop for apartment presentation!
+scene.background = new THREE.Color(0xebe7df);
+
+function calcAdaptiveVFov(targetHFovDeg, aspect) {
+  const hRad = THREE.MathUtils.degToRad(targetHFovDeg);
+  const vRad = 2 * Math.atan(Math.tan(hRad / 2) / Math.max(0.45, aspect));
+  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vRad), 40, 74);
+}
+
+const camera = new THREE.PerspectiveCamera(calcAdaptiveVFov(58, window.innerWidth / window.innerHeight), window.innerWidth / window.innerHeight, 0.05, 80);
+camera.position.set(3.2, 9.6, 4.4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.target.set(3.18, 0.85, -4.35);
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 0.5;
+controls.maxDistance = 24;
+
+// Subtle studio floor shadow plane under the architectural apartment model
+const studioFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
+  new THREE.ShadowMaterial({ opacity: 0.18 })
+);
+studioFloor.rotation.x = -Math.PI / 2;
+studioFloor.position.set(3.18, -0.165, -4.31);
+studioFloor.receiveShadow = true;
+scene.add(studioFloor);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtaoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
+gtaoPass.output = GTAOPass.OUTPUT.Default;
+gtaoPass.updateGtaoMaterial({ radius: 0.30, distanceExponent: 1.5, thickness: 0.55, scale: 1.0, samples: 10, distanceFallOff: 0.85 });
+gtaoPass.blendIntensity = 0.28;
+if (!isMobile) composer.addPass(gtaoPass);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.0, 0.45, 0.88);
+bloomPass.enabled = false;
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// Architectural Daylight Sun streaming through North panoramic windows (Bedroom & Loggia!)
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+
+const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.75);
+sunLight.position.set(1.5, 11.2, -14.5);
+sunLight.target.position.set(3.18, 0.5, -4.31);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -8; sunLight.shadow.camera.right = 8;
+sunLight.shadow.camera.top = 8; sunLight.shadow.camera.bottom = -8;
+sunLight.shadow.near = 1.0; sunLight.shadow.far = 30.0;
+sunLight.shadow.bias = -0.00035;
+sunLight.shadow.normalBias = 0.014;
+scene.add(sunLight, sunLight.target);
+
+const practicalLights = [];
+function addPracticalLight(x, y, z, color, dayI, eveI, dist = 5.5) {
+  const pl = new THREE.PointLight(color, dayI, dist, 1.8);
+  pl.position.set(x, y, z);
+  pl.userData = { dayI, eveI };
+  scene.add(pl);
+  practicalLights.push(pl);
+  return pl;
+}
+addPracticalLight(4.45, 2.25, -5.20, 0xffd7a0, 0.0, 2.4, 6.5);  // Dining/Kitchen pendant
+addPracticalLight(5.65, 1.44, -4.15, 0xffdca8, 0.0, 1.4, 3.4);  // Kitchen LED strip
+addPracticalLight(1.45, 2.25, -3.10, 0xffd7a0, 0.0, 2.2, 5.5);  // Living lounge ceiling
+addPracticalLight(0.93, 1.64, -4.65, 0xffcc88, 0.0, 1.4, 4.0);  // Living arc floor lamp
+addPracticalLight(1.40, 2.25, -6.95, 0xffd7a0, 0.0, 2.0, 5.5);  // Bedroom ceiling
+addPracticalLight(5.35, 2.35, -1.00, 0xfff0da, 0.25, 1.6, 3.8); // Bathroom (interior)
+addPracticalLight(2.40, 2.35, -0.75, 0xffe4be, 0.22, 1.5, 4.2); // Hallway (interior)
+addPracticalLight(4.74, 2.35, -8.05, 0xffd8a4, 0.0, 1.5, 4.2);  // Loggia warm light
+
+// PBR Textures + Cycles Baked AO (uv1) + Contact Shadow Decal + Facade Relief Maps
+const texLoader = new THREE.TextureLoader();
+const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+function loadPbrSet(folder, repeatScale = 1.0) {
+  const base = `./assets/textures/${folder}/`;
+  const setup = (file, isSRGB) => {
+    const t = texLoader.load(base + file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeatScale, repeatScale); t.anisotropy = maxAniso;
+    if (isSRGB) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: setup('diff.jpg', true), normalMap: setup('nor.jpg', false), roughnessMap: setup('rough.jpg', false) };
+}
+const PBR = {
+  herringbone: loadPbrSet('herringbone_parquet', 1.18),
+  clay:        loadPbrSet('clay_plaster', 0.85),
+  marble:      loadPbrSet('marble_01', 0.85),
+  terrazzo:    loadPbrSet('terrazzo_tiles', 1.10),
+  oak:         loadPbrSet('oak_veneer_01', 1.05),
+  walnut:      loadPbrSet('american_walnut_veneer', 1.05),
+  boucle:      loadPbrSet('wool_boucle', 2.40),
+};
+
+const bakedAoTex = texLoader.load('./ao_baked.jpg');
+bakedAoTex.flipY = false;
+bakedAoTex.channel = 1;
+bakedAoTex.colorSpace = THREE.NoColorSpace;
+
+const contactShadowTex = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+  g.addColorStop(0, 'rgba(18,15,12,0.40)'); g.addColorStop(0.55, 'rgba(18,15,12,0.20)'); g.addColorStop(1, 'rgba(18,15,12,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+
+function addContactShadow(wrapper, w, d) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.16, d * 1.16), new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false, opacity: 0.72 }));
+  mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.004; mesh.name = '__contact_shadow';
+  wrapper.add(mesh);
+}
+
+const FACADE_RELIEF = (() => {
+  const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
+  const fctx = fc.getContext('2d');
+  for (let x = 0; x < 256; x++) { const v = Math.round(128 + 120 * Math.sin((x / 256) * Math.PI * 2 * 16)); fctx.fillStyle = `rgb(${v},${v},${v})`; fctx.fillRect(x, 0, 1, 256); }
+  const flutedBump = new THREE.CanvasTexture(fc); flutedBump.wrapS = flutedBump.wrapT = THREE.RepeatWrapping; flutedBump.repeat.set(1.6, 1.0);
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 256;
+  const sctx = sc.getContext('2d'); sctx.fillStyle = '#ececec'; sctx.fillRect(0, 0, 256, 256); sctx.fillStyle = '#686868'; sctx.fillRect(26, 26, 204, 204); sctx.strokeStyle = '#333'; sctx.lineWidth = 6; sctx.strokeRect(26, 26, 204, 204);
+  const shakerBump = new THREE.CanvasTexture(sc); shakerBump.wrapS = shakerBump.wrapT = THREE.ClampToEdgeWrapping;
+  return { flutedBump, shakerBump };
+})();
+
+function generateWorldBoxUV0PreserveUV1(mesh, scalePerMeter = 1.0) {
+  const geom = mesh.geometry;
+  if (!geom || !geom.attributes.position) return;
+  mesh.updateWorldMatrix(true, false);
+  const pos = geom.attributes.position;
+  let norm = geom.attributes.normal;
+  if (!norm) { geom.computeVertexNormals(); norm = geom.attributes.normal; }
+  const uvArr = new Float32Array(pos.count * 2);
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  const nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    n.fromBufferAttribute(norm, i).applyMatrix3(nm).normalize();
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    let u, w;
+    if (ay >= ax && ay >= az) { u = v.x; w = v.z; }
+    else if (ax >= ay && ax >= az) { u = v.z; w = v.y; }
+    else { u = v.x; w = v.y; }
+    uvArr[i * 2] = u * scalePerMeter; uvArr[i * 2 + 1] = w * scalePerMeter;
+  }
+  geom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+}
+
+const matBuckets = { kitchenFront: [], wardrobeFront: [], floorMain: [], walls: [], emissiveLeds: [] };
+
+function upgradeArchMaterial(mesh) {
+  const m = mesh.material;
+  if (!m) return;
+  const name = (m.name || '').toLowerCase();
+  const hasBakedAO = !!(mesh.geometry && mesh.geometry.attributes.uv1);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  generateWorldBoxUV0PreserveUV1(mesh, 1.0);
+  const aoProps = hasBakedAO ? { aoMap: bakedAoTex, aoMapIntensity: 0.78 } : {};
+
+  if (name === 'oak_floor') {
+    const nm = new THREE.MeshStandardMaterial({ name, map: PBR.herringbone.map, normalMap: PBR.herringbone.normalMap, normalScale: new THREE.Vector2(0.38, 0.38), roughnessMap: PBR.herringbone.roughnessMap, roughness: 0.38, metalness: 0.0, color: new THREE.Color(0xf6efe6), ...aoProps });
+    mesh.material = nm; matBuckets.floorMain.push(nm);
+  } else if (name === 'plaster_warm' || name === 'plaster_interior') {
+    const nm = new THREE.MeshStandardMaterial({ name, map: PBR.clay.map, normalMap: PBR.clay.normalMap, normalScale: new THREE.Vector2(0.18, 0.18), roughnessMap: PBR.clay.roughnessMap, roughness: 0.88, metalness: 0.0, color: new THREE.Color(0xf6f2ea), ...aoProps });
+    mesh.material = nm; matBuckets.walls.push(nm);
+  } else if (name === 'ceiling_plaster') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, color: new THREE.Color(0xf8f6f2), roughness: 0.90, metalness: 0.0, ...aoProps });
+    mesh.castShadow = false;
+  } else if (name === 'marble_stone' || name === 'marble_tile') {
+    mesh.material = new THREE.MeshPhysicalMaterial({ name, map: PBR.marble.map, normalMap: PBR.marble.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), roughnessMap: PBR.marble.roughnessMap, roughness: 0.28, metalness: 0.0, clearcoat: 0.30, clearcoatRoughness: 0.16, color: new THREE.Color(0xfaf8f5), ...aoProps });
+  } else if (name === 'terrazzo_tile') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, map: PBR.terrazzo.map, normalMap: PBR.terrazzo.normalMap, normalScale: new THREE.Vector2(0.28, 0.28), roughnessMap: PBR.terrazzo.roughnessMap, roughness: 0.44, metalness: 0.0, color: new THREE.Color(0xf4f1eb), ...aoProps });
+  } else if (name === 'warm_oak') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, map: PBR.oak.map, normalMap: PBR.oak.normalMap, normalScale: new THREE.Vector2(0.30, 0.30), roughnessMap: PBR.oak.roughnessMap, roughness: 0.46, metalness: 0.0, color: new THREE.Color(0xefdcb9) });
+  } else if (name === 'walnut') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, map: PBR.walnut.map, normalMap: PBR.walnut.normalMap, normalScale: new THREE.Vector2(0.34, 0.34), roughnessMap: PBR.walnut.roughnessMap, roughness: 0.44, metalness: 0.0, color: new THREE.Color(0xd2b395) });
+  } else if (name === 'kitchen_front') {
+    const nm = new THREE.MeshPhysicalMaterial({ name, color: new THREE.Color(0x7d8c78), roughness: 0.42, metalness: 0.0, clearcoat: 0.10, clearcoatRoughness: 0.35, bumpScale: 0.012 });
+    mesh.material = nm; matBuckets.kitchenFront.push(nm);
+  } else if (name === 'matte_taupe') {
+    const nm = new THREE.MeshPhysicalMaterial({ name, color: new THREE.Color(0xd2ccc1), roughness: 0.52, metalness: 0.0, bumpScale: 0.012 });
+    mesh.material = nm; matBuckets.wardrobeFront.push(nm);
+  } else if (name === 'boucle_rug') {
+    mesh.material = new THREE.MeshPhysicalMaterial({ name, map: PBR.boucle.map, normalMap: PBR.boucle.normalMap, normalScale: new THREE.Vector2(0.65, 0.65), roughness: 0.94, metalness: 0.0, sheen: 0.72, sheenRoughness: 0.85, sheenColor: new THREE.Color(0xfffaf0), color: new THREE.Color(0xf0ebe1) });
+  } else if (name === 'ceramic_white') {
+    mesh.material = new THREE.MeshPhysicalMaterial({ name, color: new THREE.Color(0xfbfaf8), roughness: 0.14, metalness: 0.0, clearcoat: 0.72, clearcoatRoughness: 0.10 });
+  } else if (name === 'window_glass') {
+    mesh.material = new THREE.MeshPhysicalMaterial({ name, color: new THREE.Color(0xdcebf5), roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.20, reflectivity: 0.92, depthWrite: false });
+    mesh.castShadow = false;
+  } else if (name === 'mirror_glass') {
+    mesh.material = new THREE.MeshPhysicalMaterial({ name, color: new THREE.Color(0xeef2f6), metalness: 0.96, roughness: 0.04, clearcoat: 0.5 });
+  } else if (name === 'brushed_brass') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, color: new THREE.Color(0xd9b56c), metalness: 0.92, roughness: 0.22 });
+  } else if (name === 'brushed_steel') {
+    mesh.material = new THREE.MeshStandardMaterial({ name, color: new THREE.Color(0xc8cdd2), metalness: 0.86, roughness: 0.26 });
+  } else if (name === 'led_warm' || name === 'opal_glow') {
+    const nm = new THREE.MeshStandardMaterial({ name, color: new THREE.Color(0xfff7e8), roughness: 0.20, metalness: 0.0, emissive: new THREE.Color(0xffd28a), emissiveIntensity: 0.55 });
+    mesh.material = nm; matBuckets.emissiveLeds.push(nm); mesh.castShadow = false;
+  }
+}
+
+// Interactive Elements Registry
+const RU_LABELS = {
+  entry_door: 'Входная дверь (920 мм)',
+  bedroom_door: 'Дверь спальни ДВ-02 (700×2000)',
+  bath_door: 'Дверь санузла ДВ-01 (700×2000)',
+  plumbing_hatch: 'Сантехлюк (стояки ХВС/ГВС/канализация)',
+  electro_panel_door: 'Электрощиток ⚡ (H=1600 мм по плану)',
+  fridge_door: 'Дверь холодильника',
+  fridge_freezer: 'Морозильная камера',
+  kitchen_sink_L: 'Левая дверца мойки',
+  kitchen_sink_R: 'Правая дверца мойки',
+  oven_door: 'Дверца духового шкафа (откидная 82°)',
+  kitchen_drawer_top: 'Верхний ящик кухни',
+  kitchen_drawer_mid: 'Средний ящик кухни',
+  kitchen_drawer_bot: 'Нижний ящик кухни',
+  kitchen_upper_1: 'Верхний шкаф №1',
+  kitchen_upper_2: 'Верхний шкаф №2',
+  kitchen_upper_3: 'Верхний шкаф №3',
+  kitchen_upper_4: 'Верхний шкаф №4',
+  tv_drawer_L: 'ТВ-тумба — левый ящик',
+  tv_drawer_R: 'ТВ-тумба — правый ящик',
+  hall_wardrobe_1: 'Шкаф прихожей — секция 1',
+  hall_wardrobe_2: 'Шкаф прихожей — секция 2',
+  hall_wardrobe_3: 'Шкаф прихожей — секция 3',
+  bath_vanity_L: 'Тумба санузла Л',
+  bath_vanity_R: 'Тумба санузла П',
+  bed_wardrobe_L: 'Шкаф спальни Л',
+  bed_wardrobe_R: 'Шкаф спальни П',
+};
+
+const interactives = [];
+let ovenInteractive = null, electroPanelInteractive = null;
+const ceilingObjects = [];
+
+function registerActNode(node) {
+  const m = node.name.match(/^act_(hinge_P|hinge_N|hinge_R|tilt_X|tilt_NX|tilt_Z|slide_pz|slide_nz|slide_nx)_(\d+)__(.+)$/);
+  if (!m) return;
+  const [, mode, valStr, key] = m;
+  const item = { node, mode, val: Number(valStr), key, title: RU_LABELS[key] || key, isOpen: false, progress: 0, target: 0, basePos: node.position.clone(), baseRot: node.rotation.clone() };
+  interactives.push(item);
+  if (key === 'oven_door') ovenInteractive = item;
+  if (key === 'electro_panel_door') electroPanelInteractive = item;
+  node.traverse((ch) => { if (ch.isMesh) ch.userData.interactive = item; });
+}
+
+function updateInteractiveTransform(it) {
+  const p = it.progress, rad = THREE.MathUtils.degToRad(it.val);
+  if (it.mode === 'hinge_P' || it.mode === 'hinge_R') it.node.rotation.y = it.baseRot.y + rad * p;
+  else if (it.mode === 'hinge_N') it.node.rotation.y = it.baseRot.y - rad * p;
+  else if (it.mode === 'tilt_X') it.node.rotation.x = it.baseRot.x + rad * p;
+  else if (it.mode === 'tilt_NX') it.node.rotation.x = it.baseRot.x - rad * p;
+  else if (it.mode === 'tilt_Z') it.node.rotation.z = it.baseRot.z + rad * p;
+  else if (it.mode === 'slide_pz') it.node.position.z = it.basePos.z + (it.val / 100) * p;
+  else if (it.mode === 'slide_nz') it.node.position.z = it.basePos.z - (it.val / 100) * p;
+  else if (it.mode === 'slide_nx') it.node.position.x = it.basePos.x - (it.val / 100) * p;
+}
+
+function updateOpenCounter() {
+  const openCount = interactives.filter((i) => i.isOpen).length;
+  document.getElementById('open-counter').textContent = `Собственный 3D-движок Intera · ${interactives.length} интерактивов · Открыто: ${openCount}`;
+}
+
+// Live Furniture Catalog & Swappable Slots!
+const gltfLoader = new GLTFLoader();
+const diningGroup = new THREE.Group();
+scene.add(diningGroup);
+const diningAnim = { offsetZ: 0, targetZ: 0, optimized: false };
+let eastDiningChairs = [];
+
+const CATALOG = {
+  sofa: [
+    { id: 'sofa_japandi_boucle', url: './catalog/blender/sofa_japandi_boucle.glb?v=2', name: 'Диван «Облако» букле', style: 'Japandi', targetWidth: 2.25, rotOffset: 0, price: 158000, dimsText: '2250 × 900 × 800 мм', contactW: 2.22, contactD: 0.92 },
+    { id: 'sofa_03',             url: './assets/models/sofa_03/sofa_03_1k.gltf',   name: 'Диван Классик 3-мест.', style: 'Сканди',  targetWidth: 2.20, rotOffset: 0, price: 135000, dimsText: '2200 × 800 × 920 мм', contactW: 2.18, contactD: 0.84 },
+    { id: 'Sofa_01',             url: './catalog/models/Sofa_01/Sofa_01_1k.gltf',  name: 'Диван Мид-Сенчури',     style: 'Модерн',  targetWidth: 2.15, rotOffset: 0, price: 149000, dimsText: '2150 × 900 × 840 мм', contactW: 2.12, contactD: 0.90 },
+    { id: 'sofa_02',             url: './catalog/models/sofa_02/sofa_02_1k.gltf',  name: 'Диван Лофт Комфорт',    style: 'Лофт',    targetWidth: 2.20, rotOffset: Math.PI, price: 142000, dimsText: '2200 × 940 × 800 мм', contactW: 2.18, contactD: 0.94 },
+  ],
+  armchair: [
+    { id: 'mid_century_lounge_chair', url: './catalog/models/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf', name: 'Кресло Mid-Century Lounge', style: 'Дизайнерское', targetHeight: 0.84, rotOffset: 0, price: 64000, dimsText: '740 × 840 × 840 мм', contactW: 0.78, contactD: 0.82 },
+    { id: 'modern_arm_chair_01',      url: './catalog/models/modern_arm_chair_01/modern_arm_chair_01_1k.gltf',           name: 'Кресло Модерн Текстиль',    style: 'Минимализм',   targetHeight: 0.82, rotOffset: 0, price: 48000, dimsText: '660 × 780 × 820 мм', contactW: 0.70, contactD: 0.78 },
+    { id: 'ArmChair_01',              url: './assets/models/ArmChair_01/ArmChair_01_1k.gltf',                            name: 'Кресло Сканди',             style: 'Сканди',       targetHeight: 0.86, rotOffset: 0, price: 42000, dimsText: '680 × 640 × 860 мм', contactW: 0.70, contactD: 0.66 },
+    { id: 'GreenChair_01',            url: './catalog/models/GreenChair_01/GreenChair_01_1k.gltf',                       name: 'Кресло Велюр Акцент',       style: 'Классика',     targetHeight: 0.88, rotOffset: 0, price: 54000, dimsText: '600 × 600 × 880 мм', contactW: 0.64, contactD: 0.64 },
+  ],
+  coffee_table: [
+    { id: 'coffee_table_round_01',  url: './catalog/models/coffee_table_round_01/coffee_table_round_01_1k.gltf',   name: 'Круглый столик',           style: 'Тёплый миним.', targetWidth: 0.84, rotOffset: 0, price: 34000, dimsText: 'Ø 840 × 360 мм',     contactW: 0.84, contactD: 0.84 },
+    { id: 'modern_coffee_table_01', url: './catalog/models/modern_coffee_table_01/modern_coffee_table_01_1k.gltf', name: 'Столик Модерн Дерево',     style: 'Japandi',       targetWidth: 0.52, rotOffset: 0, price: 38000, dimsText: '1040 × 520 × 360 мм', contactW: 0.56, contactD: 1.04 },
+    { id: 'modern_coffee_table_02', url: './catalog/models/modern_coffee_table_02/modern_coffee_table_02_1k.gltf', name: 'Столик Арх-Квадрат',       style: 'Контемпорари',  targetWidth: 0.86, rotOffset: 0, price: 41000, dimsText: '860 × 860 × 320 мм',  contactW: 0.86, contactD: 0.86 },
+    { id: 'CoffeeTable_01',         url: './assets/models/CoffeeTable_01/CoffeeTable_01_1k.gltf',                  name: 'Столик Классик Дуб',       style: 'Сканди',        targetWidth: 0.96, rotOffset: 0, price: 29000, dimsText: '960 × 610 × 340 мм',  contactW: 0.96, contactD: 0.62 },
+  ],
+  dining_table: [
+    { id: 'round_wooden_table_01', url: './catalog/models/round_wooden_table_01/round_wooden_table_01_1k.gltf', name: 'Круглый обеденный стол',  style: 'Тёплый миним.', targetSize: [1.06, 0.75, 1.06], rotOffset: 0, price: 72000, dimsText: 'Ø 1060 × 750 мм',     contactW: 1.06, contactD: 1.06 },
+    { id: 'dining_table',          url: './catalog/models/dining_table/dining_table_1k.gltf',                   name: 'Обеденный стол прямоуг.', style: 'Сканди',        targetSize: [0.86, 0.75, 1.38], rotOffset: Math.PI / 2, price: 66000, dimsText: '1380 × 860 × 750 мм', contactW: 0.88, contactD: 1.40 },
+  ],
+  bed: [
+    { id: 'bed_boucle_channeled', url: './catalog/blender/bed_boucle_channeled.glb?v=2', name: 'Кровать Букле с прострочкой', style: 'Тёплый миним.', targetWidth: 1.72, rotOffset: 0, price: 142000, dimsText: '1720 × 1980 × 1120 мм', contactW: 1.76, contactD: 2.00 },
+    { id: 'bed_oak_japandi',      url: './catalog/blender/bed_oak_japandi.glb?v=2',      name: 'Кровать Парящий дуб',         style: 'Japandi',       targetWidth: 1.78, rotOffset: 0, price: 132000, dimsText: '1780 × 2000 × 1140 мм', contactW: 1.80, contactD: 2.02 },
+  ],
+};
+
+const SLOTS = {
+  living_sofa:   { slotId: 'living_sofa',   title: 'Диван (Гостиная)',        category: 'sofa',         roomId: 'KL', pos: [0.54, 0.002, -2.90], rotY: Math.PI / 2,  parent: scene,       currentId: 'sofa_japandi_boucle', cam: 'living', wrapper: null },
+  living_table:  { slotId: 'living_table',  title: 'Журнальный столик',       category: 'coffee_table', roomId: 'KL', pos: [1.56, 0.018, -2.90], rotY: 0,            parent: scene,       currentId: 'coffee_table_round_01', cam: 'living', wrapper: null },
+  living_chair:  { slotId: 'living_chair',  title: 'Кресло (Гостиная)',       category: 'armchair',     roomId: 'KL', pos: [1.28, 0.002, -4.45], rotY: 0.35,         parent: scene,       currentId: 'mid_century_lounge_chair', cam: 'living', wrapper: null },
+  dining_table:  { slotId: 'dining_table',  title: 'Обеденный стол (Кухня)',  category: 'dining_table', roomId: 'KL', pos: [4.38, 0.002, -4.42], rotY: 0,            parent: diningGroup, currentId: 'round_wooden_table_01', cam: 'kitchen_living', wrapper: null },
+  bedroom_bed:   { slotId: 'bedroom_bed',   title: 'Кровать (Спальня 9.87)',  category: 'bed',          roomId: 'BD', pos: [1.04, 0.002, -7.25], rotY: Math.PI / 2,  parent: scene,       currentId: 'bed_boucle_channeled', cam: 'bedroom', wrapper: null },
+  loggia_chair:  { slotId: 'loggia_chair',  title: 'Кресло (Лоджия 3.11)',    category: 'armchair',     roomId: 'LG', pos: [5.58, 0.014, -8.10], rotY: -Math.PI*0.6, parent: scene,       currentId: 'modern_arm_chair_01', cam: 'loggia', wrapper: null },
+};
+
+const ROOM_BOUNDS = {
+  KL: { name: 'Кухня-гостиная (23.43 м²)', xMin: 0.0, xMax: 6.36, zMin: -7.22, zMax: -1.55 },
+  BD: { name: 'Спальня (9.87 м² · 2820×3500)', xMin: 0.0, xMax: 2.82, zMin: -8.625, zMax: -5.125 },
+  LG: { name: 'Лоджия (3.11 м² · 3240×960)', xMin: 3.12, xMax: 6.36, zMin: -8.625, zMax: -7.52 },
+  HL: { name: 'Прихожая (7.85 м²)', xMin: 0.0, xMax: 4.345, zMin: -3.74, zMax: 0.0 },
+  BT: { name: 'Санузел (3.96 м² · 1915×1956)', xMin: 4.445, xMax: 6.36, zMin: -1.96, zMax: 0.0 },
+};
+
+const urlModelCache = new Map();
+function loadModelByUrl(url) {
+  if (urlModelCache.has(url)) return urlModelCache.get(url);
+  const p = new Promise((resolve) => {
+    gltfLoader.load(url, (g) => resolve(g.scene), undefined, () => resolve(null));
+  });
+  urlModelCache.set(url, p);
+  return p;
+}
+
+async function placeModel(cfg) {
+  const raw = await loadModelByUrl(cfg.url);
+  if (!raw) return null;
+  const clone = raw.clone(true);
+  clone.updateMatrixWorld(true);
+  const rawBox = new THREE.Box3().setFromObject(clone);
+  const rawSize = new THREE.Vector3(), rawCenter = new THREE.Vector3();
+  rawBox.getSize(rawSize); rawBox.getCenter(rawCenter);
+
+  let sx = 1, sy = 1, sz = 1;
+  if (cfg.targetSize) { sx = cfg.targetSize[0] / Math.max(0.001, rawSize.x); sy = cfg.targetSize[1] / Math.max(0.001, rawSize.y); sz = cfg.targetSize[2] / Math.max(0.001, rawSize.z); }
+  else if (cfg.targetWidth) { sx = sy = sz = cfg.targetWidth / Math.max(0.001, rawSize.x); }
+  else if (cfg.targetHeight) { sx = sy = sz = cfg.targetHeight / Math.max(0.001, rawSize.y); }
+
+  const wrapper = new THREE.Group();
+  wrapper.name = cfg.name || 'item';
+  clone.scale.set(sx, sy, sz);
+  clone.position.set(-rawCenter.x * sx, cfg.alignTop ? -rawBox.max.y * sy : -rawBox.min.y * sy, -rawCenter.z * sz);
+  wrapper.add(clone);
+  wrapper.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+  if (cfg.rotY) wrapper.rotation.y = cfg.rotY;
+  if (cfg.contactW && cfg.contactD) addContactShadow(wrapper, cfg.contactW, cfg.contactD);
+
+  clone.traverse((ch) => {
+    if (ch.isMesh) {
+      ch.castShadow = !cfg.noShadow; ch.receiveShadow = true;
+      if (cfg.meta) ch.userData.catalogItem = { ...cfg.meta, root: wrapper };
+      if (cfg.slotId) ch.userData.swapSlotId = cfg.slotId;
+    }
+  });
+  (cfg.parent || scene).add(wrapper);
+  if (cfg.isCeiling) ceilingObjects.push(wrapper);
+  return wrapper;
+}
+
+async function mountSlot(slotId, skuId) {
+  const slot = SLOTS[slotId];
+  const list = CATALOG[slot.category] || [];
+  const sku = list.find((x) => x.id === skuId) || list[0];
+  if (!sku) return null;
+  const newWrap = await placeModel({
+    url: sku.url, name: `slot_${slotId}_${sku.id}`, pos: slot.pos, rotY: slot.rotY + (sku.rotOffset || 0),
+    targetWidth: sku.targetWidth, targetHeight: sku.targetHeight, targetSize: sku.targetSize,
+    parent: slot.parent, contactW: sku.contactW, contactD: sku.contactD, slotId,
+    meta: { title: sku.name, roomId: slot.roomId },
+  });
+  if (newWrap) {
+    if (slot.wrapper && slot.wrapper.parent) slot.wrapper.parent.remove(slot.wrapper);
+    slot.wrapper = newWrap; slot.currentId = sku.id;
+    renderBOM();
+    if (activeSwapSlotId === slotId) renderSwapCarousel(slotId);
+  }
+  return newWrap;
+}
+
+// Swap Drawer UI
+let activeSwapSlotId = 'living_sofa';
+const swapSheet = document.getElementById('swap-sheet');
+function renderSwapCarousel(slotId) {
+  const slot = SLOTS[slotId], list = CATALOG[slot.category] || [];
+  const curSku = list.find((x) => x.id === slot.currentId) || list[0];
+  document.getElementById('swap-title').textContent = `🪑 ${slot.title} — ${curSku.name}`;
+  const tabs = document.getElementById('swap-slot-tabs'); tabs.innerHTML = '';
+  for (const s of Object.values(SLOTS)) {
+    const b = document.createElement('button');
+    b.className = `pill-opt ${s.slotId === slotId ? 'selected' : ''}`;
+    b.textContent = s.title;
+    b.addEventListener('click', () => openSwapDrawer(s.slotId, true));
+    tabs.appendChild(b);
+  }
+  const car = document.getElementById('swap-carousel'); car.innerHTML = '';
+  for (const sku of list) {
+    const delta = sku.price - curSku.price;
+    const dStr = delta === 0 ? 'Текущая' : (delta > 0 ? `+${delta.toLocaleString('ru-RU')} ₽` : `${delta.toLocaleString('ru-RU')} ₽`);
+    const card = document.createElement('div');
+    card.className = `swap-item ${sku.id === slot.currentId ? 'selected' : ''}`;
+    card.innerHTML = `<div class="s-tag">${sku.style}</div><div class="s-name">${sku.name}</div><div class="s-dims">${sku.dimsText}</div><div class="s-price"><span>${sku.price.toLocaleString('ru-RU')} ₽</span><span class="swap-badge-ok">🟢 ${dStr}</span></div>`;
+    card.addEventListener('click', async () => { card.style.opacity = '0.6'; await mountSlot(slotId, sku.id); card.style.opacity = '1'; });
+    car.appendChild(card);
+  }
+}
+function openSwapDrawer(slotId, focusCam = false) {
+  activeSwapSlotId = slotId || 'living_sofa';
+  renderSwapCarousel(activeSwapSlotId);
+  swapSheet.classList.add('open');
+  document.getElementById('btn-catalog').classList.add('active');
+  if (focusCam && SLOTS[activeSwapSlotId]?.cam) goToCamera(SLOTS[activeSwapSlotId].cam);
+}
+function closeSwapDrawer() { swapSheet.classList.remove('open'); document.getElementById('btn-catalog').classList.remove('active'); }
+
+// 4 Engineering Layers (OFF by default!)
+const layerGroups = { dims: new THREE.Group(), ergo: new THREE.Group(), elec: new THREE.Group(), plumb: new THREE.Group() };
+const layerState = { dims: false, ergo: false, elec: false, plumb: false };
+Object.values(layerGroups).forEach((g) => { g.visible = false; scene.add(g); });
+
+const projectedBadges = [];
+function add3DBadge(x, y, z, html, cssClass, layer) {
+  const el = document.createElement('div'); el.className = `badge-3d ${cssClass}`; el.innerHTML = html; el.style.display = 'none';
+  labelsLayer.appendChild(el);
+  const item = { pos: new THREE.Vector3(x, y, z), el, layer };
+  projectedBadges.push(item); return item;
+}
+function addLine(g, pts, col, op = 0.9) {
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: op < 1, opacity: op }));
+  g.add(l); return l;
+}
+function addDimLine(g, a, b, txt) {
+  addLine(g, [a, b], 0x1e1c19);
+  const dir = new THREE.Vector3().subVectors(b, a).normalize();
+  const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.09);
+  addLine(g, [a.clone().sub(perp), a.clone().add(perp)], 0x1e1c19);
+  addLine(g, [b.clone().sub(perp), b.clone().add(perp)], 0x1e1c19);
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  add3DBadge(mid.x, mid.y + 0.06, mid.z, txt, 'badge-dim', 'dims');
+}
+
+function buildDimensionsLayer() {
+  const g = layerGroups.dims, y = 0.04;
+  addDimLine(g, new THREE.Vector3(-0.28, y, -9.18), new THREE.Vector3(6.64, y, -9.18), '6 920 мм (Север)');
+  addDimLine(g, new THREE.Vector3(-0.72, y, -8.90), new THREE.Vector3(-0.72, y, 0.28), '9 180 мм (Запад)');
+  addDimLine(g, new THREE.Vector3(3.69, y, -7.25), new THREE.Vector3(5.76, y, -7.25), 'Портал 2 070 мм');
+
+  for (const r of [
+    { name: 'Спальня', area: '9.87 м²', dims: '2820 × 3500 мм', x: 1.41, z: -6.87 },
+    { name: 'Лоджия', area: '3.11 м²', dims: '3240 × 960 мм', x: 4.74, z: -8.08 },
+    { name: 'Кухня-гостиная', area: '23.43 м²', dims: '2815×3480 + 3240×4375', x: 3.40, z: -4.95 },
+    { name: 'Прихожая', area: '7.85 м²', dims: '3075×1445 + холл', x: 2.15, z: -0.75 },
+    { name: 'Санузел', area: '3.96 м²', dims: '1915×1956 · душ 920×920', x: 5.38, z: -1.00 },
+  ]) {
+    add3DBadge(r.x, 0.30, r.z, `<b>${r.name}</b> · ${r.area}<br><span style="opacity:.75">${r.dims}</span>`, 'badge-dim room', 'dims');
+  }
+}
+
+let ergoLine = null, ergoBadge = null, lastErgoMm = -1;
+function addDoorArc(g, hx, hz, r, a0, a1, col = 0xd97706) {
+  const pts = [];
+  for (let i = 0; i <= 24; i++) { const a = THREE.MathUtils.degToRad(a0 + (a1 - a0) * (i / 24)); pts.push(new THREE.Vector3(hx + Math.cos(a) * r, 0.03, hz + Math.sin(a) * r)); }
+  pts.push(new THREE.Vector3(hx, 0.03, hz)); addLine(g, pts, col, 0.72);
+}
+function buildErgonomicsLayer() {
+  const g = layerGroups.ergo;
+  addDoorArc(g, 1.94, 0.05, 0.92, 0, 90, 0x2563eb);      // Entry outward South
+  addDoorArc(g, 2.70, -5.11, 0.74, 180, 270, 0x16a34a);  // ДВ-02 inward Bedroom
+  addDoorArc(g, 4.35, -1.44, 0.74, 90, 180, 0xd97706);   // ДВ-01 outward Hallway
+  ergoLine = addLine(g, [new THREE.Vector3(5.74, 0.56, -4.38), new THREE.Vector3(5.04, 0.56, -4.38)], 0xdc2626);
+  ergoBadge = add3DBadge(5.35, 0.95, -4.38, 'Духовка ↔ Стул', 'badge-ergo-bad', 'ergo');
+}
+
+function updateLiveErgonomics() {
+  if (!ergoLine || !ovenInteractive || eastDiningChairs.length === 0) return;
+  ovenInteractive.node.updateWorldMatrix(true, true);
+  const oBox = new THREE.Box3().setFromObject(ovenInteractive.node);
+  let minGap = Infinity, nearPt = new THREE.Vector3(5.05, 0.56, -4.38);
+  for (const ch of eastDiningChairs) {
+    ch.updateWorldMatrix(true, true);
+    const cb = new THREE.Box3().setFromObject(ch);
+    const dx = Math.max(0, oBox.min.x - cb.max.x);
+    const dz = Math.max(0, Math.max(oBox.min.z - cb.max.z, cb.min.z - oBox.max.z));
+    const d = Math.hypot(dx, dz);
+    if (d < minGap) { minGap = d; nearPt.set(cb.max.x, 0.56, (cb.min.z + cb.max.z) * 0.5); }
+  }
+  const gapMm = Math.round(minGap * 1000);
+  const posAttr = ergoLine.geometry.attributes.position;
+  posAttr.setXYZ(0, oBox.min.x, 0.56, -4.38);
+  posAttr.setXYZ(1, nearPt.x, 0.56, nearPt.z);
+  posAttr.needsUpdate = true;
+  ergoBadge.pos.set((oBox.min.x + nearPt.x) * 0.5, 0.96, (-4.38 + nearPt.z) * 0.5);
+
+  if (gapMm !== lastErgoMm) {
+    lastErgoMm = gapMm;
+    const isOpen = ovenInteractive.progress > 0.25;
+    let state = 'ok', msg = `✅ ${gapMm} мм — проход свободен`;
+    if (isOpen && gapMm < 450) { state = 'bad'; msg = `⚠️ ${gapMm} мм — КОНФЛИКТ! (нужно ≥ 500 мм при открытой духовке)`; }
+    else if (isOpen && gapMm < 580) { state = 'warn'; msg = `⚡ ${gapMm} мм — тесно при открытой духовке`; }
+    else if (!isOpen && gapMm < 680) { state = 'warn'; msg = `Закрыта: ${gapMm} мм (откройте духовку 82° для проверки!)`; }
+    ergoLine.material.color.setHex(state === 'bad' ? 0xdc2626 : (state === 'warn' ? 0xd97706 : 0x16a34a));
+    ergoBadge.el.className = `badge-3d badge-ergo-${state}`;
+    ergoBadge.el.textContent = msg;
+    const card = document.getElementById('ergo-card');
+    document.getElementById('ergo-mm-readout').textContent = `${gapMm} мм`;
+    document.getElementById('ergo-mm-readout').className = `ergo-metric ${state === 'ok' ? 'ok' : 'bad'}`;
+    card.classList.toggle('ok', state === 'ok');
+    document.getElementById('ergo-badge-status').textContent = state === 'bad' ? 'КОНФЛИКТ' : (state === 'warn' ? 'РИСК' : 'НОРМА ✓');
+    document.getElementById('ergo-desc').textContent = state === 'bad'
+      ? 'Открытая дверца духовки (82°) перекрывает проход к обеденному стулу. Нажмите кнопку ниже, чтобы сдвинуть обеденную группу к светлому порталу лоджии (2070 мм)!'
+      : 'Отлично! Обеденная группа перенесена в светлую зону у портала лоджии — кухня полностью свободна.';
+  }
+}
+
+function buildElectricalLayer() {
+  const g = layerGroups.elec;
+  const panelPos = new THREE.Vector3(0.11, 1.60, -0.48); // Exact plan H=1600mm on West wall!
+  const sGeo = new THREE.BoxGeometry(0.08, 0.08, 0.03);
+  const mPow = new THREE.MeshBasicMaterial({ color: 0xdc2626 }), mSoc = new THREE.MeshBasicMaterial({ color: 0x2563eb }), mSw = new THREE.MeshBasicMaterial({ color: 0xd97706 });
+  const pts = [
+    { pos: [6.32, 0.30, -4.38], type: 'power', label: '⚡ Духовка / Плита 32А (+300)' },
+    { pos: [6.32, 0.30, -5.65], type: 'power', label: '⚡ Холодильник (+300)' },
+    { pos: [6.32, 1.05, -4.95], type: 'socket', label: '🔌 Фартук кухни ×4 (+1050)' },
+    { pos: [5.25, 1.05, -2.88], type: 'socket', label: '🔌 Фартук у мойки (+1050)' },
+    { pos: [2.78, 1.15, -2.75], type: 'socket', label: '🔌 ТВ-зона + LAN (+1150)' },
+    { pos: [0.04, 0.70, -6.22], type: 'socket', label: '🔌 Спальня прикроват. Л (+700)' },
+    { pos: [0.04, 0.70, -8.28], type: 'socket', label: '🔌 Спальня прикроват. П (+700)' },
+    { pos: [6.32, 0.30, -8.05], type: 'socket', label: '🔌 Лоджия розетка (+300)' },
+    { pos: [6.32, 1.55, -1.50], type: 'light', label: '💡 Зеркало LED + IP44' },
+    { pos: [1.80, 0.90, -0.05], type: 'light', label: '💡 Мастер-выкл у входа (+900)' },
+    { pos: [4.28, 0.90, -1.62], type: 'light', label: '💡 Выкл. санузла (+900)' },
+  ];
+  add3DBadge(0.14, 1.98, -0.48, '⚡ Эл. щит H=1600 мм (по плану)', 'badge-elec power', 'elec');
+  for (const pt of pts) {
+    const p = new THREE.Vector3(...pt.pos);
+    const m = new THREE.Mesh(sGeo, pt.type === 'power' ? mPow : (pt.type === 'light' ? mSw : mSoc));
+    m.position.copy(p); g.add(m);
+    const cY = 2.68, col = pt.type === 'power' ? 0xdc2626 : (pt.type === 'light' ? 0xd97706 : 0x2563eb);
+    addLine(g, [panelPos.clone(), new THREE.Vector3(panelPos.x, cY, panelPos.z), new THREE.Vector3(3.65, cY, -1.45), new THREE.Vector3(p.x, cY, p.z), p.clone()], col, 0.78);
+    add3DBadge(p.x, p.y + 0.14, p.z, pt.label, pt.type === 'power' ? 'badge-elec power' : (pt.type === 'light' ? 'badge-elec light' : 'badge-elec'), 'elec');
+  }
+}
+
+function buildPlumbingLayer() {
+  const g = layerGroups.plumb;
+  const rC = new THREE.Vector3(4.98, 0.55, -2.50), rH = new THREE.Vector3(5.22, 0.65, -2.50), rS = new THREE.Vector3(6.06, 0.22, -2.50);
+  const addPipe = (pts, r, col) => g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.02), pts.length * 10, r, 8, false), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })));
+  // To Kitchen Sink (5.04, 0.65, -3.18)
+  addPipe([rC, new THREE.Vector3(5.04, 0.55, -2.92), new THREE.Vector3(5.04, 0.68, -3.18)], 0.014, 0x2563eb);
+  addPipe([rH, new THREE.Vector3(5.04, 0.65, -2.92), new THREE.Vector3(5.04, 0.68, -3.18)], 0.014, 0xdc2626);
+  addPipe([rS, new THREE.Vector3(5.04, 0.30, -2.92), new THREE.Vector3(5.04, 0.50, -3.18)], 0.026, 0x64748b);
+  // To Toilet (4.98, 0.25, -1.85), Vanity (6.10, 0.55, -1.50), Pentagon Shower (6.15, 0.15, -0.45)
+  addPipe([rC, new THREE.Vector3(4.98, 0.55, -2.05), new THREE.Vector3(6.30, 0.55, -1.50), new THREE.Vector3(6.30, 0.55, -0.45)], 0.014, 0x2563eb);
+  addPipe([rH, new THREE.Vector3(5.22, 0.65, -2.05), new THREE.Vector3(6.30, 0.65, -1.50), new THREE.Vector3(6.30, 0.65, -0.45)], 0.014, 0xdc2626);
+  addPipe([rS, new THREE.Vector3(5.05, 0.22, -1.95), new THREE.Vector3(6.25, 0.24, -1.50), new THREE.Vector3(6.05, 0.12, -0.45)], 0.036, 0x64748b);
+  add3DBadge(5.08, 1.85, -2.18, '🚰 Стояк и люк (инсталляция 1300×200)', 'badge-plumb', 'plumb');
+  add3DBadge(5.04, 1.08, -3.18, '🚰 Мойка кухни: ХВС/ГВС + Ø50', 'badge-plumb', 'plumb');
+  add3DBadge(5.85, 0.95, -0.50, '🚰 Пятиугольный душ 920×920', 'badge-plumb', 'plumb');
+}
+
+// Click-to-Measure + Cameras + Ceiling Toggle
+let selectionBoxHelper = null, selectionBadge = null;
+function clearSelectionMeasure() {
+  if (selectionBoxHelper) { scene.remove(selectionBoxHelper); selectionBoxHelper = null; }
+  if (selectionBadge) { selectionBadge.el.remove(); const idx = projectedBadges.indexOf(selectionBadge); if (idx >= 0) projectedBadges.splice(idx, 1); selectionBadge = null; }
+  document.getElementById('measure-card').classList.remove('visible');
+}
+function selectFurnitureForMeasure(item) {
+  clearSelectionMeasure();
+  if (!item || !item.root) return;
+  item.root.updateWorldMatrix(true, true);
+  const box = new THREE.Box3().setFromObject(item.root);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  selectionBoxHelper = new THREE.Box3Helper(box, 0x1d4ed8); scene.add(selectionBoxHelper);
+  const wMm = Math.round(size.x * 1000), dMm = Math.round(size.z * 1000), hMm = Math.round(size.y * 1000);
+  const rb = ROOM_BOUNDS[item.roomId];
+  let wallText = '—';
+  if (rb) {
+    const minD = Math.min(Math.max(0, Math.round((box.min.x - rb.xMin) * 1000)), Math.max(0, Math.round((rb.xMax - box.max.x) * 1000)), Math.max(0, Math.round((box.min.z - rb.zMin) * 1000)), Math.max(0, Math.round((rb.zMax - box.max.z) * 1000)));
+    wallText = `мин. ${minD} мм`;
+  }
+  document.getElementById('meas-title').textContent = item.title;
+  document.getElementById('meas-room').textContent = rb ? rb.name : 'Помещение';
+  document.getElementById('meas-w').textContent = `${wMm} мм`;
+  document.getElementById('meas-d').textContent = `${dMm} мм`;
+  document.getElementById('meas-h').textContent = `${hMm} мм`;
+  document.getElementById('meas-wall').textContent = wallText;
+  document.getElementById('measure-card').classList.add('visible');
+  if (isMobile) document.getElementById('right-dock').style.display = 'flex';
+  selectionBadge = add3DBadge(center.x, box.max.y + 0.16, center.z, `${item.title}: ${wMm} × ${dMm} × ${hMm} мм`, 'badge-dim selected', 'always');
+}
+
+const CAMERAS = {
+  overview:       { pos: [3.20, 9.60, 4.40],  target: [3.18, 0.85, -4.35], hFov: 58, autoCeiling: false },
+  kitchen_living: { pos: [3.45, 1.32, -6.95], target: [5.45, 1.24, -3.75], hFov: 74, autoCeiling: true },
+  living:         { pos: [2.45, 1.30, -4.75], target: [0.85, 1.22, -2.55], hFov: 74, autoCeiling: true },
+  bedroom:        { pos: [2.48, 1.32, -5.55], target: [0.92, 1.22, -7.55], hFov: 74, autoCeiling: true },
+  loggia:         { pos: [3.45, 1.32, -7.95], target: [5.85, 1.26, -8.10], hFov: 74, autoCeiling: true },
+  bath:           { pos: [4.62, 1.42, -0.35], target: [5.52, 0.88, -1.58], hFov: 76, autoCeiling: true },
+  hall:           { pos: [3.85, 1.32, -0.65], target: [1.10, 1.26, -1.05], hFov: 74, autoCeiling: true },
+  top:            { pos: [3.18, 13.8, -4.30], target: [3.18, 0.00, -4.32], hFov: 56, autoCeiling: false },
+};
+let currentCamKey = 'overview', ceilingMode = 'auto';
+const camAnim = { active: false, t: 0, dur: 0.72, p0: new THREE.Vector3(), p1: new THREE.Vector3(), t0: new THREE.Vector3(), t1: new THREE.Vector3(), f0: 48, f1: 48 };
+
+function applyCeilingVisibility() {
+  const show = ceilingMode === 'on' ? true : (ceilingMode === 'off' ? false : CAMERAS[currentCamKey].autoCeiling);
+  ceilingObjects.forEach((o) => { o.visible = show; });
+  document.getElementById('btn-ceiling').textContent = ceilingMode === 'auto' ? `🏠 Потолок: Авто (${show ? 'Вкл' : 'Скрыт'})` : (show ? '🏠 Потолок: Вкл' : '🏠 Потолок: Скрыт');
+}
+function goToCamera(key) {
+  const p = CAMERAS[key]; if (!p) return;
+  currentCamKey = key;
+  camAnim.active = true; camAnim.t = 0;
+  camAnim.p0.copy(camera.position); camAnim.p1.set(...p.pos);
+  camAnim.t0.copy(controls.target); camAnim.t1.set(...p.target);
+  camAnim.f0 = camera.fov; camAnim.f1 = calcAdaptiveVFov(p.hFov, window.innerWidth / window.innerHeight);
+  document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === key));
+  applyCeilingVisibility();
+}
+
+let isEvening = false;
+function setLightingMode(evening) {
+  isEvening = evening;
+  const btn = document.getElementById('btn-mode-light');
+  if (evening) {
+    btn.textContent = '🌙 Вечер + LED'; btn.classList.add('active');
+    scene.background = new THREE.Color(0x141824); scene.environmentIntensity = 0.16; sunLight.intensity = 0.12;
+    renderer.toneMappingExposure = 0.98; bloomPass.enabled = true; bloomPass.strength = 0.34;
+    practicalLights.forEach((l) => { l.intensity = l.userData.eveI; });
+    matBuckets.emissiveLeds.forEach((m) => { m.emissiveIntensity = 2.4; });
+  } else {
+    btn.textContent = '☀️ День'; btn.classList.remove('active');
+    scene.background = new THREE.Color(0xebe7df); scene.environmentIntensity = 0.56; sunLight.intensity = 2.75;
+    renderer.toneMappingExposure = 1.03; bloomPass.enabled = false; bloomPass.strength = 0.0;
+    practicalLights.forEach((l) => { l.intensity = l.userData.dayI; });
+    matBuckets.emissiveLeds.forEach((m) => { m.emissiveIntensity = 0.45; });
+  }
+}
+
+// Live Finishes + Casework Facade Profile + BOM
+const finishState = {
+  facadeStyle: { name: 'Гладкий Gola', extraPerLm: 0 },
+  kitchen: { name: 'Шалфей матовый (эмаль)', ratePerLm: 118000 },
+  floor: { name: 'Паркет ёлочка (дуб)', ratePerM2: 6800 },
+  walls: { name: 'Глиняная штукатурка', ratePerM2: 1950 },
+};
+function applyCaseworkFacadeStyle(val, label) {
+  const extra = val === 'fluted' ? 18000 : (val === 'shaker' ? 14000 : 0);
+  finishState.facadeStyle = { name: label, extraPerLm: extra };
+  document.getElementById('lbl-fstyle').textContent = label;
+  const bump = val === 'fluted' ? FACADE_RELIEF.flutedBump : (val === 'shaker' ? FACADE_RELIEF.shakerBump : null);
+  const scale = val === 'fluted' ? 0.022 : (val === 'shaker' ? 0.018 : 0.0);
+  [...matBuckets.kitchenFront, ...matBuckets.wardrobeFront].forEach((m) => { m.bumpMap = bump; m.bumpScale = scale; m.needsUpdate = true; });
+  renderBOM();
+}
+function applyKitchenFinish(val, label) {
+  const cfg = { sage: { hex: 0x7d8c78, map: null, rate: 118000 }, cashmere: { hex: 0xd8cfc4, map: null, rate: 115000 }, oak: { hex: 0xe6d2b6, map: PBR.oak.map, rate: 134000 }, graphite: { hex: 0x3b3e42, map: null, rate: 122000 } }[val];
+  if (!cfg) return;
+  finishState.kitchen = { name: label, ratePerLm: cfg.rate }; document.getElementById('lbl-kitchen').textContent = label;
+  matBuckets.kitchenFront.forEach((m) => { m.color.setHex(cfg.hex); m.map = cfg.map; m.needsUpdate = true; }); renderBOM();
+}
+function applyFloorFinish(val, label) {
+  const cfg = { herringbone: { pbr: PBR.herringbone, hex: 0xf6efe6, rate: 6800, rough: 0.38 }, walnut: { pbr: PBR.walnut, hex: 0xcba888, rate: 8400, rough: 0.40 }, terrazzo: { pbr: PBR.terrazzo, hex: 0xf2efe9, rate: 4900, rough: 0.44 } }[val];
+  if (!cfg) return;
+  finishState.floor = { name: label, ratePerM2: cfg.rate }; document.getElementById('lbl-floor').textContent = label;
+  matBuckets.floorMain.forEach((m) => { m.map = cfg.pbr.map; m.normalMap = cfg.pbr.normalMap; m.roughnessMap = cfg.pbr.roughnessMap; m.roughness = cfg.rough; m.color.setHex(cfg.hex); m.needsUpdate = true; }); renderBOM();
+}
+function applyWallFinish(val, label) {
+  const cfg = { clay: { hex: 0xf6f2ea, rate: 1950 }, linen: { hex: 0xf9f8f4, rate: 1250 }, mist: { hex: 0xdce3db, rate: 1550 } }[val];
+  if (!cfg) return;
+  finishState.walls = { name: label, ratePerM2: cfg.rate }; document.getElementById('lbl-walls').textContent = label;
+  matBuckets.walls.forEach((m) => { m.color.setHex(cfg.hex); m.needsUpdate = true; }); renderBOM();
+}
+
+const fmtRub = (n) => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const getSku = (sid) => (CATALOG[SLOTS[sid].category] || []).find((x) => x.id === SLOTS[sid].currentId) || CATALOG[SLOTS[sid].category][0];
+
+function renderBOM() {
+  const kRate = finishState.kitchen.ratePerLm + finishState.facadeStyle.extraPerLm;
+  const sofa = getSku('living_sofa'), chair = getSku('living_chair'), ct = getSku('living_table'), dt = getSku('dining_table'), bed = getSku('bedroom_bed'), lg = getSku('loggia_chair');
+  const rows = [
+    { cat: '1. Чистовые отделочные материалы (S_стяжки = 48.72 м² + лоджия 3.11 м²)' },
+    { name: `Пол жилых зон: ${finishState.floor.name} (+10% подрезка)`, qty: '37.2 м²', rate: finishState.floor.ratePerM2, sum: 37.2 * finishState.floor.ratePerM2 },
+    { name: 'Керамогранит (санузел 3.96, прихожая, кухня, лоджия 3.11, +10%)', qty: '18.5 м²', rate: 4600, sum: 18.5 * 4600 },
+    { name: `Стены (за вычетом проёмов): ${finishState.walls.name}`, qty: '124.0 м²', rate: finishState.walls.ratePerM2, sum: 124.0 * finishState.walls.ratePerM2 },
+    { name: 'Плинтус дуб 80 мм + наличники дверей', qty: '46.0 п.м.', rate: 890, sum: 46.0 * 890 },
+
+    { cat: '2. Корпусная мебель (26 интерактивов)' },
+    { name: `Угловая кухня 3.80 п.м. (${finishState.kitchen.name}, ${finishState.facadeStyle.name})`, qty: '3.80 п.м.', rate: kRate, sum: 3.80 * kRate },
+    { name: `Шкафы (прихожая 3 секц., спальня 2 секц.) + ТВ-стена (${finishState.facadeStyle.name})`, qty: '1 компл.', rate: 285000 + finishState.facadeStyle.extraPerLm * 2, sum: 285000 + finishState.facadeStyle.extraPerLm * 2 },
+
+    { cat: '3. Выбранная мебель из каталога (пересчитывается при замене!)' },
+    { name: `Гостиная: ${sofa.name}`, qty: '1 шт', rate: sofa.price, sum: sofa.price },
+    { name: `Гостиная: ${chair.name} + ${ct.name}`, qty: '1 компл.', rate: chair.price + ct.price, sum: chair.price + ct.price },
+    { name: `Столовая: ${dt.name} + 4 стула`, qty: '1 компл.', rate: dt.price + 52000, sum: dt.price + 52000 },
+    { name: `Спальня 9.87 м²: ${bed.name}`, qty: '1 шт', rate: bed.price, sum: bed.price },
+    { name: `Лоджия 3.11 м²: ${lg.name} + столик + декор`, qty: '1 компл.', rate: lg.price + 18000, sum: lg.price + 18000 },
+    { name: 'Санузел 3.96 м²: пятиугольный душ 920×920 + инсталляция + тумба', qty: '1 компл.', rate: 168000, sum: 168000 },
+  ];
+  let total = 0;
+  let html = '<table class="bom"><thead><tr><th>Позиция</th><th class="num">Объём</th><th class="num">Цена</th><th class="num">Сумма</th></tr></thead><tbody>';
+  for (const r of rows) {
+    if (r.cat) html += `<tr class="cat"><td colspan="4">${r.cat}</td></tr>`;
+    else { total += r.sum; html += `<tr><td>${r.name}</td><td class="num">${r.qty}</td><td class="num">${fmtRub(r.rate)}</td><td class="num"><b>${fmtRub(r.sum)}</b></td></tr>`; }
+  }
+  html += '</tbody></table>';
+  html += `<div class="bom-total"><div><div style="font-size:12px;opacity:.85">Итого материалы и выбранная мебель (goods_only_approximate)</div><div style="font-size:11px;opacity:.7">Без строительных работ, доставки и монтажа</div></div><div class="sum">${fmtRub(total)}</div></div>`;
+  document.getElementById('bom-content').innerHTML = html;
+}
+
+// Init Scene
+const loaderStatus = document.getElementById('loader-status'), loaderEl = document.getElementById('loader');
+async function initScene() {
+  try {
+    loaderStatus.textContent = 'Загрузка студийного HDRI-освещения…';
+    await new Promise((resolve) => {
+      new RGBELoader().load('./assets/hdri/autumn_park.hdr', (hdr) => {
+        hdr.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = pmrem.fromEquirectangular(hdr).texture;
+        scene.environmentIntensity = 0.56;
+        resolve();
+      }, undefined, () => resolve());
+    });
+
+    loaderStatus.textContent = 'Загрузка «Новоузенская 50 м²» с запечённым Cycles AO…';
+    const gltf = await new Promise((resolve, reject) => gltfLoader.load('./novouzenskaya_50m2_lit.glb', resolve, undefined, reject));
+    const root = gltf.scene;
+    scene.add(root);
+
+    root.traverse((obj) => {
+      if (obj.name && obj.name.startsWith('act_')) registerActNode(obj);
+      if (obj.name === 'ceiling_slab' || obj.name === 'ceiling_spots') ceilingObjects.push(obj);
+      if (obj.isMesh) upgradeArchMaterial(obj);
+    });
+
+    loaderStatus.textContent = 'Расстановка мягкой мебели, штор, сантехники и декора…';
+    await Promise.all(Object.keys(SLOTS).map((sid) => mountSlot(sid, SLOTS[sid].currentId)));
+
+    // 4 natural dining chairs around dining table (indices 0 & 1 are East chairs checked live vs oven 82°!)
+    const dChairs = [
+      { pos: [4.98, 0.002, -4.18], rotY: -Math.PI * 0.60 },
+      { pos: [4.98, 0.002, -4.66], rotY: -Math.PI * 0.42 },
+      { pos: [3.78, 0.002, -4.18], rotY:  Math.PI * 0.62 },
+      { pos: [3.78, 0.002, -4.66], rotY:  Math.PI * 0.38 },
+    ];
+
+    const extras = await Promise.all([
+      ...dChairs.map((c, idx) => placeModel({
+        url: './catalog/models/dining_chair_02/dining_chair_02_1k.gltf', name: `dchair_${idx}`, parent: diningGroup,
+        pos: c.pos, rotY: c.rotY, targetHeight: 0.88, contactW: 0.48, contactD: 0.52,
+        meta: { title: `Обеденный стул №${idx + 1}`, roomId: 'KL' },
+      })),
+      // Dining table tea set & vase
+      placeModel({ url: './assets/models/tea_set_01/tea_set_01_1k.gltf', parent: diningGroup, pos: [4.46, 0.752, -4.36], rotY: 0.4, targetHeight: 0.16 }),
+      placeModel({ url: './assets/models/ceramic_vase_02/ceramic_vase_02_1k.gltf', parent: diningGroup, pos: [4.26, 0.752, -4.52], rotY: 0.0, targetHeight: 0.24 }),
+
+      // Living room decor (books, vase, wicker basket, tall pachira tree)
+      placeModel({ url: './catalog/models/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf', pos: [1.62, 0.365, -2.98], rotY: 0.4, targetHeight: 0.20 }),
+      placeModel({ url: './assets/models/ceramic_vase_01/ceramic_vase_01_1k.gltf', pos: [1.46, 0.365, -2.82], rotY: 0.2, targetHeight: 0.26 }),
+      placeModel({ url: './catalog/models/wicker_basket_01/wicker_basket_01_1k.gltf', pos: [0.46, 0.018, -1.78], rotY: 0.3, targetWidth: 0.36, contactW: 0.38, contactD: 0.32 }),
+      placeModel({ url: './catalog/models/pachira_aquatica_01/pachira_aquatica_01_1k.gltf', pos: [3.40, 0.002, -6.88], rotY: 0.6, targetHeight: 1.50, contactW: 0.52, contactD: 0.52, meta: { title: 'Пахира у лоджии', roomId: 'KL' } }),
+
+      // Organic Floor-to-Ceiling Linen Curtains framing Bedroom 1690mm window & Loggia 2070mm portal!
+      placeModel({ url: './catalog/blender/curtain_linen_tall.glb', pos: [0.36, 0.002, -8.46], rotY: 0, targetHeight: 2.72 }),
+      placeModel({ url: './catalog/blender/curtain_linen_tall.glb', pos: [2.42, 0.002, -8.46], rotY: 0, targetHeight: 2.72 }),
+      placeModel({ url: './catalog/blender/curtain_linen_tall.glb', pos: [3.62, 0.002, -7.18], rotY: 0, targetHeight: 2.72 }),
+      placeModel({ url: './catalog/blender/curtain_linen_tall.glb', pos: [5.86, 0.002, -7.18], rotY: 0, targetHeight: 2.72 }),
+
+      // Sculptural Rimless Wall-Hung Ceramic Toilet + Geberit Dual-Flush Plate flush on the 1300x200 installation wall (facing +Z into bathroom!)
+      placeModel({ url: './catalog/blender/toilet_wallhung.glb?v=2', pos: [5.08, 0.002, -1.69], rotY: 0, targetHeight: 1.09, contactW: 0.42, contactD: 0.56, meta: { title: 'Подвесной унитаз + инсталляция Geberit', roomId: 'BT' } }),
+
+      // Bedroom bedside decor + Loggia plants
+      placeModel({ url: './assets/models/ceramic_vase_02/ceramic_vase_02_1k.gltf', pos: [0.24, 0.46, -6.22], rotY: 0.2, targetHeight: 0.22 }),
+      placeModel({ url: './assets/models/wooden_bowl_01/wooden_bowl_01_1k.gltf', pos: [0.24, 0.46, -8.28], rotY: 0.0, targetWidth: 0.22 }),
+      placeModel({ url: './catalog/models/potted_plant_02/potted_plant_02_1k.gltf', pos: [3.55, 0.014, -8.20], rotY: 0.4, targetHeight: 0.72 }),
+      placeModel({ url: './catalog/models/potted_plant_02/potted_plant_02_1k.gltf', pos: [2.45, 0.002, -8.12], rotY: 1.1, targetHeight: 0.65 }),
+
+      // Ceiling Chandeliers (auto-hide with ceiling in Dollhouse/Top!)
+      placeModel({ url: './assets/models/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf', pos: [1.56, 2.75, -2.90], targetHeight: 0.66, alignTop: true, isCeiling: true, noShadow: true }),
+      placeModel({ url: './assets/models/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf', pos: [1.41, 2.75, -7.15], targetHeight: 0.62, alignTop: true, isCeiling: true, noShadow: true }),
+    ]);
+
+    eastDiningChairs = [extras[0], extras[1]].filter(Boolean);
+
+    buildDimensionsLayer(); buildErgonomicsLayer(); buildElectricalLayer(); buildPlumbingLayer();
+    renderBOM(); applyCeilingVisibility(); updateOpenCounter(); updateLiveErgonomics();
+
+    loaderEl.classList.add('hide');
+    setTimeout(() => loaderEl.remove(), 450);
+  } catch (err) {
+    console.error('Init error:', err);
+    loaderStatus.textContent = 'Ошибка загрузки: ' + err.message;
+  }
+}
+
+// Pointer Interaction
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+function isVis(o) { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; }
+function getHit(x, y) {
+  pointer.x = (x / window.innerWidth) * 2 - 1; pointer.y = -(y / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  for (const h of raycaster.intersectObjects(scene.children, true)) {
+    if (!isVis(h.object) || h.object.name === '__contact_shadow' || h.object === studioFloor) continue;
+    let skip = false, p = h.object;
+    while (p) { if (p === layerGroups.dims || p === layerGroups.ergo || p === layerGroups.elec || p === layerGroups.plumb || p === selectionBoxHelper) { skip = true; break; } p = p.parent; }
+    if (skip) continue;
+    if (h.object.userData.interactive) return { kind: 'interactive', data: h.object.userData.interactive };
+    if (layerState.dims && h.object.userData.catalogItem) return { kind: 'measure', data: h.object.userData.catalogItem };
+    if (h.object.userData.swapSlotId) return { kind: 'swap', data: h.object.userData.swapSlotId };
+    if (h.object.isMesh && (!h.object.material || !h.object.material.transparent)) return null;
+  }
+  return null;
+}
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const hit = getHit(e.clientX, e.clientY);
+  if (hit) {
+    container.classList.add('hover-interactive'); tooltip.style.left = e.clientX + 'px'; tooltip.style.top = e.clientY + 'px';
+    tooltip.innerHTML = hit.kind === 'interactive' ? `${hit.data.title}<small>${hit.data.isOpen ? 'Клик — закрыть' : 'Клик — открыть'}</small>`
+      : (hit.kind === 'swap' ? `🪑 ${SLOTS[hit.data].title}<small>Клик — заменить модель в каталоге</small>` : `📐 ${hit.data.title}<small>Клик — показать размеры</small>`);
+    tooltip.classList.add('show');
+  } else { container.classList.remove('hover-interactive'); tooltip.classList.remove('show'); }
+});
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+  const hit = getHit(e.clientX, e.clientY); if (!hit) return;
+  if (hit.kind === 'interactive') { hit.data.isOpen = !hit.data.isOpen; hit.data.target = hit.data.isOpen ? 1 : 0; updateOpenCounter(); }
+  else if (hit.kind === 'swap') openSwapDrawer(hit.data, false);
+  else if (hit.kind === 'measure') selectFurnitureForMeasure(hit.data);
+});
+
+// UI Wiring
+function toggleLayer(key, btnId, cls) {
+  layerState[key] = !layerState[key]; layerGroups[key].visible = layerState[key];
+  document.getElementById(btnId).classList.toggle(cls, layerState[key]);
+  if (key === 'ergo') {
+    document.getElementById('ergo-card').classList.toggle('visible', layerState.ergo);
+    if (layerState.ergo) {
+      if (isMobile) document.getElementById('right-dock').style.display = 'flex';
+      if (ovenInteractive && !ovenInteractive.isOpen) { ovenInteractive.isOpen = true; ovenInteractive.target = 1; updateOpenCounter(); }
+      goToCamera('kitchen_living');
+    }
+  }
+  if (key === 'dims' && !layerState.dims) clearSelectionMeasure();
+  if (key === 'elec' && layerState.elec && electroPanelInteractive && !electroPanelInteractive.isOpen) { electroPanelInteractive.isOpen = true; electroPanelInteractive.target = 1; updateOpenCounter(); }
+}
+document.getElementById('btn-catalog').addEventListener('click', () => swapSheet.classList.contains('open') ? closeSwapDrawer() : openSwapDrawer(activeSwapSlotId, false));
+document.getElementById('btn-close-swap').addEventListener('click', closeSwapDrawer);
+document.getElementById('btn-layer-dims').addEventListener('click', () => toggleLayer('dims', 'btn-layer-dims', 'active'));
+document.getElementById('btn-layer-ergo').addEventListener('click', () => toggleLayer('ergo', 'btn-layer-ergo', 'active-warn'));
+document.getElementById('btn-layer-elec').addEventListener('click', () => toggleLayer('elec', 'btn-layer-elec', 'active-blue'));
+document.getElementById('btn-layer-plumb').addEventListener('click', () => toggleLayer('plumb', 'btn-layer-plumb', 'active-teal'));
+document.getElementById('btn-mode-light').addEventListener('click', () => setLightingMode(!isEvening));
+document.getElementById('btn-ceiling').addEventListener('click', () => { ceilingMode = ceilingMode === 'auto' ? 'on' : (ceilingMode === 'on' ? 'off' : 'auto'); applyCeilingVisibility(); });
+document.getElementById('btn-test-oven').addEventListener('click', () => { if (!ovenInteractive) return; ovenInteractive.isOpen = !ovenInteractive.isOpen; ovenInteractive.target = ovenInteractive.isOpen ? 1 : 0; updateOpenCounter(); });
+document.getElementById('btn-optimize-dining').addEventListener('click', () => {
+  diningAnim.optimized = !diningAnim.optimized;
+  diningAnim.targetZ = diningAnim.optimized ? -1.45 : 0.0;
+  document.getElementById('btn-optimize-dining').textContent = diningAnim.optimized ? '↩️ Вернуть стол к кухне' : '✨ Сдвинуть стол к лоджии (оптимизация)';
+});
+document.getElementById('btn-clear-meas').addEventListener('click', clearSelectionMeasure);
+document.getElementById('btn-open-all').addEventListener('click', () => { interactives.forEach((it) => { it.isOpen = true; it.target = 1; }); updateOpenCounter(); });
+document.getElementById('btn-close-all').addEventListener('click', () => { interactives.forEach((it) => { it.isOpen = false; it.target = 0; }); updateOpenCounter(); });
+document.getElementById('btn-toggle-dock').addEventListener('click', () => { const d = document.getElementById('right-dock'); d.style.display = d.style.display === 'none' ? 'flex' : 'none'; });
+document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => goToCamera(b.dataset.cam)));
+
+function wireSel(id, sel, cb) { const box = document.getElementById(id); box.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => { box.querySelectorAll(sel).forEach((s) => s.classList.remove('selected')); el.classList.add('selected'); cb(el.dataset.val, el.dataset.name); })); }
+wireSel('sw-facade-style', '.pill-opt', applyCaseworkFacadeStyle);
+wireSel('sw-kitchen', '.swatch', applyKitchenFinish);
+wireSel('sw-floor', '.swatch', applyFloorFinish);
+wireSel('sw-walls', '.swatch', applyWallFinish);
+
+const wireModal = (o, c, m) => { const el = document.getElementById(m); document.getElementById(o).addEventListener('click', () => el.classList.add('open')); document.getElementById(c).addEventListener('click', () => el.classList.remove('open')); el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('open'); }); };
+wireModal('btn-bom', 'close-bom', 'modal-bom');
+wireModal('btn-plan-orig', 'close-plan', 'modal-plan');
+
+const clock = new THREE.Clock(), projVec = new THREE.Vector3();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (camAnim.active) {
+    camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur);
+    const e = 1 - Math.pow(1 - camAnim.t, 3);
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e);
+    controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    camera.fov = THREE.MathUtils.lerp(camAnim.f0, camAnim.f1, e);
+    camera.updateProjectionMatrix();
+    if (camAnim.t >= 1) camAnim.active = false;
+  }
+  let anyMoved = false;
+  for (const it of interactives) {
+    if (Math.abs(it.target - it.progress) > 0.001) {
+      it.progress += (it.target - it.progress) * Math.min(1, dt * 8.5);
+      if (Math.abs(it.target - it.progress) <= 0.001) it.progress = it.target;
+      updateInteractiveTransform(it); anyMoved = true;
+    }
+  }
+  if (Math.abs(diningAnim.targetZ - diningAnim.offsetZ) > 0.0005) {
+    diningAnim.offsetZ += (diningAnim.targetZ - diningAnim.offsetZ) * Math.min(1, dt * 6.5);
+    diningGroup.position.z = diningAnim.offsetZ; anyMoved = true;
+  }
+  if (anyMoved || layerState.ergo) updateLiveErgonomics();
+
+  controls.update();
+  if (isMobile && !isEvening) renderer.render(scene, camera);
+  else composer.render();
+
+  const w = window.innerWidth, h = window.innerHeight;
+  for (const b of projectedBadges) {
+    if (!(b.layer === 'always' || layerState[b.layer])) { b.el.style.display = 'none'; continue; }
+    projVec.copy(b.pos).project(camera);
+    if (projVec.z > 1 || projVec.z < -1) b.el.style.display = 'none';
+    else { b.el.style.display = 'block'; b.el.style.left = ((projVec.x * 0.5 + 0.5) * w) + 'px'; b.el.style.top = ((-projVec.y * 0.5 + 0.5) * h) + 'px'; }
+  }
+}
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h; camera.fov = calcAdaptiveVFov(CAMERAS[currentCamKey].hFov, w / h);
+  camera.updateProjectionMatrix(); renderer.setSize(w, h); composer.setSize(w, h);
+});
+
+initScene();
+animate();
+</script>
+</body>
+</html>
